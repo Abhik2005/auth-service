@@ -1,0 +1,1489 @@
+openapi: 3.1.0
+info:
+  title: Auth Service API
+  version: 2.0.0
+  description: >
+    Production-oriented authentication service with Argon2id password hashing, rotating opaque refresh
+    sessions (HMAC-SHA256), JWT access tokens (HS256, RS256, ES256, or EdDSA with JWKS), TOTP MFA with
+    AES-256-GCM encrypted secrets, OAuth2/OIDC PKCE login, WebAuthn passkeys, durable encrypted email
+    outbox, and persistent security audit logs.
+  license:
+    name: ISC
+servers:
+  - url: http://localhost:5000
+    description: Local development server
+tags:
+  - name: Auth
+    description: Registration, sign-in, MFA login, token refresh, and sign-out
+  - name: Account
+    description: Profile, password changes, email verification/changes, and account deletion
+  - name: Sessions
+    description: Active device session listing and revocation
+  - name: MFA
+    description: TOTP multi-factor enrollment and disabling
+  - name: OAuth
+    description: Federated OAuth2 / OIDC PKCE login
+  - name: WebAuthn
+    description: FIDO2 / Passkey registration, authentication, and credential management
+  - name: Admin
+    description: Role-guarded user management, session revocation, and audit log queries
+  - name: Operations
+    description: Liveness, readiness, health, JWKS, and Prometheus metrics
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access token bound to a server-side session (`sid`) and `tokenVersion` (`tv`).
+    metricsBearer:
+      type: http
+      scheme: bearer
+      description: Static bearer token configured via `METRICS_TOKEN` (loopback-only when unset).
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: httpOnly refresh token cookie scoped to `/api/auth`. Requires `X-CSRF-Token` header.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Double-submit CSRF token matching the `csrf_token` cookie on cookie-based refresh/logout.
+    oauthStateCookie:
+      type: apiKey
+      in: cookie
+      name: oauth_state
+      description: httpOnly login-CSRF state binding cookie issued by `/api/auth/oauth/{provider}/start`.
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              examples: [validation_error]
+            message:
+              type: string
+            requestId:
+              type: string
+            details:
+              type: array
+              items:
+                type: string
+    MfaSummary:
+      type: object
+      required: [enabled, enrolledAt]
+      properties:
+        enabled:
+          type: boolean
+        enrolledAt:
+          type: [string, 'null']
+          format: date-time
+    OAuthAccountSummary:
+      type: object
+      required: [provider, providerId, linkedAt]
+      properties:
+        provider:
+          type: string
+        providerId:
+          type: string
+        linkedAt:
+          type: string
+          format: date-time
+    WebAuthnCredentialSummary:
+      type: object
+      required: [id, name, createdAt, lastUsedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+    User:
+      type: object
+      required: [id, email, role, emailVerified, disabled, tokenVersion, mfa]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [user, admin]
+        emailVerified:
+          type: boolean
+        disabled:
+          type: boolean
+        disabledAt:
+          type: [string, 'null']
+          format: date-time
+        disabledReason:
+          type: [string, 'null']
+        passwordChangedAt:
+          type: [string, 'null']
+          format: date-time
+        lastLoginAt:
+          type: [string, 'null']
+          format: date-time
+        mfa:
+          $ref: '#/components/schemas/MfaSummary'
+        oauthAccounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/OAuthAccountSummary'
+        webauthnCredentials:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebAuthnCredentialSummary'
+        tokenVersion:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TokenResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [user, accessToken]
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            accessToken:
+              type: string
+            verificationRequired:
+              type: boolean
+    SessionItem:
+      type: object
+      required: [id, userAgent, ip, createdAt, expiresAt, current]
+      properties:
+        id:
+          type: string
+        userAgent:
+          type: string
+        ip:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    AuditLogItem:
+      type: object
+      required: [id, event, ip, userAgent, metadata, createdAt]
+      properties:
+        id:
+          type: string
+        user:
+          type: [string, 'null']
+        actor:
+          type: [string, 'null']
+        event:
+          type: string
+        ip:
+          type: string
+        userAgent:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+    PageQuery:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitQuery:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  responses:
+    BadRequest:
+      description: Validation failed or malformed request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid, or revoked credentials/token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Insufficient permissions, CSRF failure, disabled account, or unverified email
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Resource conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Rate limit exceeded or account temporarily locked
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+paths:
+  /api/health/live:
+    get:
+      tags: [Operations]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+  /api/health:
+    get:
+      tags: [Operations]
+      summary: Dependency health summary
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, uptime, timestamp]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  uptime:
+                    type: integer
+                  timestamp:
+                    type: string
+                    format: date-time
+        '503':
+          description: Degraded dependency
+  /api/health/ready:
+    get:
+      tags: [Operations]
+      summary: Readiness probe
+      responses:
+        '200':
+          description: Ready to serve traffic
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ready]
+                properties:
+                  ready:
+                    type: boolean
+        '503':
+          description: Not ready
+  /metrics:
+    get:
+      tags: [Operations]
+      summary: Prometheus metrics scrape endpoint
+      security:
+        - metricsBearer: []
+        - {}
+      responses:
+        '200':
+          description: Prometheus text exposition format
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /.well-known/jwks.json:
+    get:
+      tags: [Operations]
+      summary: JSON Web Key Set for asymmetric JWT verification
+      responses:
+        '200':
+          description: Active and retiring public keys (empty in HS256 mode)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 12
+                  maxLength: 128
+      responses:
+        '201':
+          description: Registered (issues tokens unless email verification is required)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [user, verificationRequired]
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/User'
+                      accessToken:
+                        type: string
+                      verificationRequired:
+                        type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        '200':
+          description: Authenticated or MFA challenge issued
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/TokenResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [mfaRequired, mfaToken]
+                        properties:
+                          mfaRequired:
+                            type: boolean
+                          mfaToken:
+                            type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/login/mfa:
+    post:
+      tags: [Auth]
+      summary: Complete MFA login challenge with TOTP or backup code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfaToken, code]
+              properties:
+                mfaToken:
+                  type: string
+                  maxLength: 2048
+                code:
+                  type: string
+                  maxLength: 32
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue a fresh access token
+      security:
+        - refreshCookie: []
+          csrfHeader: []
+        - {}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                refreshToken:
+                  type: string
+                  maxLength: 512
+      responses:
+        '200':
+          description: Tokens rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current session family or all devices
+      security:
+        - refreshCookie: []
+          csrfHeader: []
+        - {}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                refreshToken:
+                  type: string
+                  maxLength: 512
+                allDevices:
+                  type: boolean
+                  default: false
+      responses:
+        '204':
+          description: Signed out
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/verify-email:
+    post:
+      tags: [Account]
+      summary: Consume an email verification token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  minLength: 16
+                  maxLength: 512
+      responses:
+        '200':
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [email]
+                    properties:
+                      email:
+                        type: string
+                        format: email
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/resend-verification:
+    post:
+      tags: [Account]
+      summary: Resend email verification link (anti-enumeration)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/forgot-password:
+    post:
+      tags: [Account]
+      summary: Request a password reset link (anti-enumeration)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/reset-password:
+    post:
+      tags: [Account]
+      summary: Reset password with single-use token and revoke all sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                  minLength: 16
+                  maxLength: 512
+                password:
+                  type: string
+                  minLength: 12
+                  maxLength: 128
+      responses:
+        '200':
+          description: Password reset
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/me:
+    get:
+      tags: [Account]
+      summary: Get current authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [user]
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      tags: [Account]
+      summary: Permanently delete the authenticated user account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        '204':
+          description: Account deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/change-password:
+    post:
+      tags: [Account]
+      summary: Change password and revoke all active sessions
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword:
+                  type: string
+                  maxLength: 128
+                newPassword:
+                  type: string
+                  minLength: 12
+                  maxLength: 128
+      responses:
+        '200':
+          description: Password changed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/change-email:
+    post:
+      tags: [Account]
+      summary: Request email address change (sends confirmation token to new address)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, newEmail]
+              properties:
+                password:
+                  type: string
+                  maxLength: 128
+                newEmail:
+                  type: string
+                  format: email
+      responses:
+        '202':
+          description: Confirmation email queued
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/confirm-email-change:
+    post:
+      tags: [Account]
+      summary: Confirm email change with single-use token and revoke all sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  minLength: 16
+                  maxLength: 512
+      responses:
+        '200':
+          description: Email updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [email]
+                    properties:
+                      email:
+                        type: string
+                        format: email
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/audit-logs:
+    get:
+      tags: [Account]
+      summary: List security audit events for the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - name: event
+          in: query
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: Paginated audit log entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [logs, pagination]
+                    properties:
+                      logs:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AuditLogItem'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/sessions:
+    get:
+      tags: [Sessions]
+      summary: List active sessions for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [sessions]
+                    properties:
+                      sessions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SessionItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/sessions/{id}:
+    delete:
+      tags: [Sessions]
+      summary: Revoke a specific session family
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Session revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/auth/mfa/setup:
+    post:
+      tags: [MFA]
+      summary: Start TOTP MFA enrollment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        '200':
+          description: TOTP secret and otpauth URI
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [secret, otpauthUrl]
+                    properties:
+                      secret:
+                        type: string
+                      otpauthUrl:
+                        type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/mfa/confirm:
+    post:
+      tags: [MFA]
+      summary: Confirm TOTP MFA enrollment and generate backup codes
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  maxLength: 32
+      responses:
+        '200':
+          description: MFA enabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [backupCodes]
+                    properties:
+                      backupCodes:
+                        type: array
+                        items:
+                          type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/mfa/disable:
+    post:
+      tags: [MFA]
+      summary: Disable TOTP MFA and revoke all sessions
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, code]
+              properties:
+                password:
+                  type: string
+                  maxLength: 128
+                code:
+                  type: string
+                  maxLength: 32
+      responses:
+        '200':
+          description: MFA disabled
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/admin/users:
+    get:
+      tags: [Admin]
+      summary: List users with pagination and filters
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [user, admin]
+        - name: email
+          in: query
+          schema:
+            type: string
+            maxLength: 254
+      responses:
+        '200':
+          description: Paginated user list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [users, pagination]
+                    properties:
+                      users:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/User'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/admin/users/{id}/role:
+    patch:
+      tags: [Admin]
+      summary: Update another user's role and revoke their sessions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [user, admin]
+      responses:
+        '200':
+          description: Updated user
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/admin/users/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Suspend or re-enable another user account
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disabled]
+              properties:
+                disabled:
+                  type: boolean
+                reason:
+                  type: [string, 'null']
+                  maxLength: 200
+      responses:
+        '200':
+          description: Updated user status
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/admin/users/{id}/revoke-sessions:
+    post:
+      tags: [Admin]
+      summary: Revoke all active sessions and bump tokenVersion for a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Sessions revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [revokedSessions]
+                    properties:
+                      revokedSessions:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: Query security audit logs across all users
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - name: userId
+          in: query
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+        - name: event
+          in: query
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        '200':
+          description: Paginated audit logs
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/oauth/providers:
+    get:
+      tags: [OAuth]
+      summary: List configured OAuth2 / OIDC provider IDs
+      responses:
+        '200':
+          description: Enabled providers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [providers]
+                    properties:
+                      providers:
+                        type: array
+                        items:
+                          type: string
+  /api/auth/oauth/{provider}/start:
+    get:
+      tags: [OAuth]
+      summary: Start OAuth2 / OIDC PKCE authorization flow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9_-]{1,32}$'
+        - name: redirectUri
+          in: query
+          schema:
+            type: string
+            format: uri
+            maxLength: 512
+        - name: redirect
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Authorization URL and state token (sets `oauth_state` cookie)
+        '302':
+          description: Redirects directly to provider when `redirect=true`
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/oauth/{provider}/callback:
+    post:
+      tags: [OAuth]
+      summary: Exchange OAuth2 / OIDC authorization code and issue session tokens
+      security:
+        - oauthStateCookie: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9_-]{1,32}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state]
+              properties:
+                code:
+                  type: string
+                  maxLength: 4096
+                state:
+                  type: string
+                  maxLength: 4096
+      responses:
+        '200':
+          description: Authenticated via OAuth2 / OIDC
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/webauthn/register/options:
+    post:
+      tags: [WebAuthn]
+      summary: Generate WebAuthn passkey registration options
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: PublicKeyCredentialCreationOptions payload
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/webauthn/register/verify:
+    post:
+      tags: [WebAuthn]
+      summary: Verify WebAuthn attestation and register passkey
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [response]
+              properties:
+                id:
+                  type: string
+                  maxLength: 512
+                rawId:
+                  type: string
+                  maxLength: 512
+                name:
+                  type: string
+                  maxLength: 64
+                  default: Passkey
+                transports:
+                  type: array
+                  maxItems: 8
+                  items:
+                    type: string
+                    maxLength: 32
+                response:
+                  type: object
+                  required: [clientDataJSON, attestationObject]
+                  properties:
+                    clientDataJSON:
+                      type: string
+                      maxLength: 4096
+                    attestationObject:
+                      type: string
+                      maxLength: 16384
+      responses:
+        '201':
+          description: Passkey registered
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/webauthn/login/options:
+    post:
+      tags: [WebAuthn]
+      summary: Generate WebAuthn passkey authentication challenge
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Challenge token and PublicKeyCredentialRequestOptions
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/webauthn/login/verify:
+    post:
+      tags: [WebAuthn]
+      summary: Verify WebAuthn assertion signature and issue session tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeToken, id, response]
+              properties:
+                challengeToken:
+                  type: string
+                  maxLength: 2048
+                id:
+                  type: string
+                  maxLength: 512
+                rawId:
+                  type: string
+                  maxLength: 512
+                response:
+                  type: object
+                  required: [clientDataJSON, authenticatorData, signature]
+                  properties:
+                    clientDataJSON:
+                      type: string
+                      maxLength: 4096
+                    authenticatorData:
+                      type: string
+                      maxLength: 4096
+                    signature:
+                      type: string
+                      maxLength: 2048
+                    userHandle:
+                      type: [string, 'null']
+                      maxLength: 512
+      responses:
+        '200':
+          description: Authenticated via passkey
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/webauthn/credentials:
+    get:
+      tags: [WebAuthn]
+      summary: List registered passkeys for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Registered passkeys
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [credentials]
+                    properties:
+                      credentials:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/WebAuthnCredentialSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/webauthn/credentials/{id}:
+    delete:
+      tags: [WebAuthn]
+      summary: Remove a registered passkey
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 512
+      responses:
+        '204':
+          description: Passkey removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'

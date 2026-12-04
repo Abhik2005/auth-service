@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      # REDIS_TEST_URL makes tests/loginThrottle.redis.test.js run against the
+      # service Redis instead of skipping, so the real Lua scripts and the
+      # multi-process lockout race are exercised on every build.
+      - run: npm run test:coverage
+        env:
+          REDIS_TEST_URL: redis://127.0.0.1:6379
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Docker build
+        run: docker build -t auth-service:ci .
+      - name: Container vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: auth-service:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true

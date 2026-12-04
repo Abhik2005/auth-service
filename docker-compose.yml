@@ -1,0 +1,69 @@
+services:
+  api:
+    build: .
+    ports:
+      - '5000:5000'
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      # MONGO_PASSWORD and REDIS_PASSWORD are interpolated directly into URIs;
+      # use URL-safe characters (for example `openssl rand -hex 24`).
+      MONGODB_URI: mongodb://${MONGO_USERNAME:?set MONGO_USERNAME in your environment}:${MONGO_PASSWORD:?set MONGO_PASSWORD in your environment}@mongo:27017/auth-service?authSource=admin
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in your environment}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in your environment}
+      TOKEN_PEPPER: ${TOKEN_PEPPER:?set TOKEN_PEPPER in your environment}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in your environment}
+      APP_URL: ${APP_URL:?set APP_URL in your environment}
+      # Only trust proxy headers when a trusted reverse proxy terminates TLS in
+      # front of this service. Publishing 5000 directly with TRUST_PROXY=true
+      # lets clients forge X-Forwarded-For and evade IP throttling.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL in your environment}
+      MAIL_FROM: ${MAIL_FROM:-Auth Service <no-reply@auth.local>}
+      METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN in your environment}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:?set MONGO_USERNAME in your environment}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD in your environment}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'mongosh',
+          '--quiet',
+          '--username',
+          '${MONGO_USERNAME}',
+          '--password',
+          '${MONGO_PASSWORD}',
+          '--authenticationDatabase',
+          'admin',
+          '--eval',
+          "db.adminCommand('ping').ok",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'no', '--requirepass', '${REDIS_PASSWORD}']
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

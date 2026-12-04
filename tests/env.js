@@ -1,0 +1,20 @@
+'use strict';
+
+process.env.NODE_ENV = 'test';
+process.env.PORT = '5001';
+process.env.MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/auth-service-test';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-value-that-is-long-enough-32';
+process.env.RATE_LIMIT_ENABLED = 'false';
+process.env.REQUIRE_EMAIL_VERIFICATION = 'false';
+process.env.REDIS_URL = '';
+process.env.CORS_ORIGINS = '';
+process.env.JWT_ACCESS_TTL = '15m';
+process.env.JWT_REFRESH_TTL_DAYS = '7';
+process.env.ARGON2_MEMORY_COST = '8192';
+process.env.TOKEN_PEPPER = 'test-pepper-value-at-least-16-chars';
+process.env.BREACH_CHECK_ENABLED = 'false';
+process.env.METRICS_ENABLED = 'true';
+process.env.LOG_REQUESTS = 'false';
+process.env.REFRESH_GRACE_SECONDS = '10';
+process.env.MAX_SESSIONS_PER_USER = '10';
+process.env.SESSION_CACHE_TTL_SECONDS = '30';
