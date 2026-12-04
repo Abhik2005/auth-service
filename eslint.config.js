@@ -25,4 +25,12 @@ module.exports = [
     files: ['src/config/logger.js'],
     rules: { 'no-console': 'off' },
   },
+  {
+    files: ['public/assets/js/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { ...globals.browser },
+    },
+  },
 ];

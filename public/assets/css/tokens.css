@@ -1,0 +1,107 @@
+/* Self-hosted fonts (SIL OFL 1.1) */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('../fonts/ibm-plex-sans-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('../fonts/ibm-plex-mono-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('../fonts/ibm-plex-mono-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('../fonts/ibm-plex-mono-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Primitive palette */
+  --slate-50: #f6f8fa;
+  --slate-100: #eef2f6;
+  --slate-200: #d8e0ea;
+  --slate-400: #8291a6;
+  --slate-600: #475569;
+  --slate-900: #0f172a;
+  --white: #ffffff;
+  --cobalt-700: #1d4ed8;
+  --cobalt-800: #1e40af;
+  --blue-100: #dbeafe;
+  --green-100: #dcfce7;
+  --green-700: #15803d;
+  --amber-100: #fef3c7;
+  --amber-800: #92400e;
+  --red-100: #fee2e2;
+  --red-700: #b91c1c;
+
+  /* Semantic tokens */
+  --color-bg: var(--slate-50);
+  --color-surface: var(--white);
+  --color-surface-2: var(--slate-100);
+  --color-ink: var(--slate-900);
+  --color-ink-muted: var(--slate-600);
+  --color-line: var(--slate-200);
+  --color-line-control: var(--slate-400);
+  --color-accent: var(--cobalt-700);
+  --color-accent-hover: var(--cobalt-800);
+  --color-accent-ink: var(--white);
+  --color-success: var(--green-700);
+  --color-success-bg: var(--green-100);
+  --color-warning: var(--amber-800);
+  --color-warning-bg: var(--amber-100);
+  --color-danger: var(--red-700);
+  --color-danger-bg: var(--red-100);
+  --color-info: var(--cobalt-800);
+  --color-info-bg: var(--blue-100);
+
+  /* Typography */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Scale & spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii & elevation */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+  --shadow-sticky: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  /* Motion */
+  --duration-fast: 140ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}

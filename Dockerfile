@@ -16,6 +16,7 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
+COPY public ./public
 
 # The runtime only ever runs `node src/server.js`; npm/npx are build-time tools
 # from the base image and are pure attack surface here. Removing them also

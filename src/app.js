@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
 
@@ -19,6 +20,33 @@ const { getJwks } = require('./utils/token');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const serveStaticUi = express.static(PUBLIC_DIR, { maxAge: '1h', index: 'index.html' });
+
+function uiMiddleware(req, res, next) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path !== '/' && !req.path.startsWith('/assets/')) return next();
+  return uiCsp(req, res, (err) => {
+    if (err) return next(err);
+    return serveStaticUi(req, res, next);
+  });
+}
+
+const uiCsp = helmet.contentSecurityPolicy({
+  useDefaults: true,
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'"],
+    fontSrc: ["'self'"],
+    imgSrc: ["'self'", 'data:'],
+    connectSrc: ["'self'"],
+    objectSrc: ["'none'"],
+    baseUri: ["'none'"],
+    frameAncestors: ["'none'"],
+  },
+});
 
 function buildApp({
   enableMetrics = config.observability.metrics,
@@ -92,6 +120,8 @@ function buildApp({
     res.set('Cache-Control', 'public, max-age=300');
     return res.status(200).json(getJwks());
   });
+
+  app.use(uiMiddleware);
 
   app.use('/api/auth', authRoutes);
   app.use(notFound);

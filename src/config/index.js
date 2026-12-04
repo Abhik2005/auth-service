@@ -5,7 +5,9 @@ const crypto = require('crypto');
 const Joi = require('joi');
 const { misspeltVariables } = require('./envGuard');
 
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+if (process.env.NODE_ENV !== 'test' && !process.env.JEST_WORKER_ID) {
+  require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+}
 
 const boolean = Joi.boolean().truthy('true', '1', 'yes', 'on').falsy('false', '0', 'no', 'off');
 

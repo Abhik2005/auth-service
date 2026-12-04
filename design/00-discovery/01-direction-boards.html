@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auth Service UI — Phase 1 Visual Direction Boards</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 24px 64px;
+        background: #eef1f5;
+        color: #111827;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      .page-header {
+        max-width: 1380px;
+        margin: 0 auto 28px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #d1d5db;
+        padding-bottom: 16px;
+      }
+      .page-header h1 {
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      .page-header p {
+        margin: 6px 0 0;
+        color: #4b5563;
+        font-size: 14px;
+      }
+      .boards {
+        max-width: 1380px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+      }
+      @media (max-width: 1100px) {
+        .boards {
+          grid-template-columns: 1fr;
+        }
+      }
+      .board {
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+      }
+      .board-meta {
+        padding: 14px 18px;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .board-tag {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #334155;
+      }
+      .board-title {
+        font-weight: 700;
+        font-size: 16px;
+      }
+      .canvas {
+        padding: 22px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+      .swatch {
+        border-radius: 6px;
+        overflow: hidden;
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        font-size: 10px;
+        font-family: monospace;
+      }
+      .swatch-color {
+        height: 28px;
+      }
+      .swatch-label {
+        padding: 4px;
+        background: rgba(255, 255, 255, 0.92);
+        color: #111;
+        text-align: center;
+      }
+      .notes {
+        padding: 16px 18px;
+        background: #fff;
+        border-top: 1px solid #e2e8f0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #374151;
+      }
+      .notes ul {
+        margin: 8px 0;
+        padding-left: 18px;
+      }
+
+      /* Direction A: Vault Ledger */
+      .dir-a .canvas {
+        background: #f6f8fa;
+        color: #0f172a;
+        font-family: 'IBM Plex Sans', sans-serif;
+      }
+      .dir-a .mini-hero {
+        background: #ffffff;
+        border: 1px solid #d8e0ea;
+        border-radius: 6px;
+        padding: 18px;
+      }
+      .dir-a .eyebrow {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #1d4ed8;
+        margin-bottom: 6px;
+      }
+      .dir-a h2 {
+        margin: 0 0 6px;
+        font-size: 21px;
+        letter-spacing: -0.02em;
+      }
+      .dir-a .sub {
+        margin: 0 0 14px;
+        font-size: 13px;
+        color: #475569;
+      }
+      .dir-a .input {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #fff;
+        font-size: 13px;
+        margin-bottom: 10px;
+        color: #0f172a;
+      }
+      .dir-a .btn {
+        display: inline-block;
+        padding: 9px 14px;
+        border-radius: 4px;
+        background: #1d4ed8;
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 13px;
+        border: none;
+      }
+      .dir-a .sample-row {
+        background: #ffffff;
+        border: 1px solid #d8e0ea;
+        border-radius: 6px;
+        padding: 11px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+      }
+      .dir-a .mono {
+        font-family: 'IBM Plex Mono', monospace;
+      }
+      .badge-ok-a {
+        background: #dcfce7;
+        color: #15803d;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+        font-size: 11px;
+      }
+
+      /* Direction B: Cipher Ops */
+      .dir-b .canvas {
+        background: #0b0f14;
+        color: #edf2f7;
+        font-family: 'Inter', sans-serif;
+      }
+      .dir-b .mini-hero {
+        background: #121821;
+        border: 1px solid #263244;
+        border-radius: 8px;
+        padding: 18px;
+      }
+      .dir-b .eyebrow {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: #10b981;
+        margin-bottom: 6px;
+      }
+      .dir-b h2 {
+        margin: 0 0 6px;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 21px;
+        letter-spacing: -0.02em;
+      }
+      .dir-b .sub {
+        margin: 0 0 14px;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .dir-b .input {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid #263244;
+        border-radius: 6px;
+        background: #0b0f14;
+        font-size: 13px;
+        margin-bottom: 10px;
+        color: #edf2f7;
+        font-family: 'JetBrains Mono', monospace;
+      }
+      .dir-b .btn {
+        display: inline-block;
+        padding: 9px 14px;
+        border-radius: 6px;
+        background: #10b981;
+        color: #042318;
+        font-weight: 700;
+        font-size: 13px;
+        border: none;
+      }
+      .dir-b .sample-row {
+        background: #121821;
+        border: 1px solid #263244;
+        border-radius: 8px;
+        padding: 11px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        font-family: 'JetBrains Mono', monospace;
+      }
+      .badge-ok-b {
+        background: rgba(16, 185, 129, 0.14);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+      }
+
+      /* Direction C: Paper Authority */
+      .dir-c .canvas {
+        background: #f7f4ee;
+        color: #1c1917;
+        font-family: 'Public Sans', sans-serif;
+      }
+      .dir-c .mini-hero {
+        background: #ffffff;
+        border: 1px solid #dfd8cc;
+        border-radius: 14px;
+        padding: 20px;
+      }
+      .dir-c .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #1f5e45;
+        margin-bottom: 6px;
+      }
+      .dir-c h2 {
+        margin: 0 0 6px;
+        font-family: 'Fraunces', serif;
+        font-size: 22px;
+        letter-spacing: -0.015em;
+      }
+      .dir-c .sub {
+        margin: 0 0 14px;
+        font-size: 13px;
+        color: #57534e;
+      }
+      .dir-c .input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d6cec0;
+        border-radius: 10px;
+        background: #fcfaf7;
+        font-size: 13px;
+        margin-bottom: 10px;
+        color: #1c1917;
+      }
+      .dir-c .btn {
+        display: inline-block;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: #1f5e45;
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 13px;
+        border: none;
+      }
+      .dir-c .sample-row {
+        background: #ffffff;
+        border: 1px solid #dfd8cc;
+        border-radius: 12px;
+        padding: 11px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+      }
+      .dir-c .mono {
+        font-family: 'JetBrains Mono', monospace;
+      }
+      .badge-ok-c {
+        background: #e6f4ea;
+        color: #1f5e45;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <h1>Phase 1 Discovery — Auth Service Frontend Direction Boards</h1>
+        <p>
+          Compare three distinct visual directions (varying palette, typography, elevation, and density). You
+          can also mix traits (e.g., "A's layout with B's dark palette").
+        </p>
+      </div>
+      <div class="board-tag">Express Discovery · 3 Directions</div>
+    </header>
+
+    <main class="boards">
+      <!-- Board A -->
+      <section class="board dir-a">
+        <div class="board-meta">
+          <span class="board-title">A · Vault Ledger</span>
+          <span class="board-tag">Best Fit · Light Swiss</span>
+        </div>
+        <div class="canvas">
+          <div class="mini-hero">
+            <div class="eyebrow">POST /api/auth/login</div>
+            <h2>Sign in to inspect session</h2>
+            <p class="sub">Verify Argon2id credentials, TOTP challenge, and rotating refresh cookies.</p>
+            <input class="input" value="alice@company.dev" readonly />
+            <button class="btn" type="button">Authenticate &amp; Inspect</button>
+          </div>
+          <div class="sample-row">
+            <span class="mono">GET /.well-known/jwks.json</span>
+            <span class="badge-ok-a">200 OK · 14ms</span>
+          </div>
+          <div class="swatches">
+            <div class="swatch">
+              <div class="swatch-color" style="background: #f6f8fa"></div>
+              <div class="swatch-label">#F6F8FA</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #ffffff"></div>
+              <div class="swatch-label">#FFFFFF</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #0f172a"></div>
+              <div class="swatch-label">#0F172A</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #1d4ed8"></div>
+              <div class="swatch-label">#1D4ED8</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #15803d"></div>
+              <div class="swatch-label">#15803D</div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <strong>Type:</strong> IBM Plex Sans + IBM Plex Mono (tabular numbers)<br />
+          <strong>References:</strong> HashiCorp Vault UI, Stripe Dashboard
+          <ul>
+            <li>Crisp 4–6px corners, hairline 1px borders, zero blur</li>
+            <li>High daylight readability for forms + decoded JWT claims</li>
+            <li>Split workspace: auth actions on left, live inspector on right</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Board B -->
+      <section class="board dir-b">
+        <div class="board-meta">
+          <span class="board-title">B · Cipher Ops</span>
+          <span class="board-tag">Adjacent · Dark Terminal</span>
+        </div>
+        <div class="canvas">
+          <div class="mini-hero">
+            <div class="eyebrow">$ authctl verify --mfa</div>
+            <h2>Auth Service Console</h2>
+            <p class="sub">Live JWT decoder, CSRF double-submit state, and WebAuthn passkey testbench.</p>
+            <input class="input" value="alice@company.dev" readonly />
+            <button class="btn" type="button">Execute Login Request</button>
+          </div>
+          <div class="sample-row">
+            <span>session.refresh · csrf:ok</span>
+            <span class="badge-ok-b">200 OK</span>
+          </div>
+          <div class="swatches">
+            <div class="swatch">
+              <div class="swatch-color" style="background: #0b0f14"></div>
+              <div class="swatch-label">#0B0F14</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #121821"></div>
+              <div class="swatch-label">#121821</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #edf2f7"></div>
+              <div class="swatch-label">#EDF2F7</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #10b981"></div>
+              <div class="swatch-label">#10B981</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #f87171"></div>
+              <div class="swatch-label">#F87171</div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <strong>Type:</strong> Space Grotesk + Inter + JetBrains Mono<br />
+          <strong>References:</strong> GitHub Dev UI, Warp, Cloudflare Zero Trust
+          <ul>
+            <li>Keyboard-first engineering console with emerald action signal</li>
+            <li>Dedicated JSON payload + HTTP status trace panel</li>
+            <li>Compact row height for sessions list and audit logs</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Board C -->
+      <section class="board dir-c">
+        <div class="board-meta">
+          <span class="board-title">C · Paper Authority</span>
+          <span class="board-tag">Wildcard · Editorial Calm</span>
+        </div>
+        <div class="canvas">
+          <div class="mini-hero">
+            <div class="eyebrow">Identity Verification</div>
+            <h2>Welcome back</h2>
+            <p class="sub">
+              Test account sign-up, verification tokens, passkeys, and active sessions in one calm flow.
+            </p>
+            <input class="input" value="alice@company.dev" readonly />
+            <button class="btn" type="button">Sign in</button>
+          </div>
+          <div class="sample-row">
+            <span class="mono">health · mongo + redis</span>
+            <span class="badge-ok-c">Operational</span>
+          </div>
+          <div class="swatches">
+            <div class="swatch">
+              <div class="swatch-color" style="background: #f7f4ee"></div>
+              <div class="swatch-label">#F7F4EE</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #ffffff"></div>
+              <div class="swatch-label">#FFFFFF</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #1c1917"></div>
+              <div class="swatch-label">#1C1917</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #1f5e45"></div>
+              <div class="swatch-label">#1F5E45</div>
+            </div>
+            <div class="swatch">
+              <div class="swatch-color" style="background: #c2410c"></div>
+              <div class="swatch-label">#C2410C</div>
+            </div>
+          </div>
+        </div>
+        <div class="notes">
+          <strong>Type:</strong> Fraunces + Public Sans + JetBrains Mono<br />
+          <strong>References:</strong> 1Password Identity, Wise, Monocle
+          <ul>
+            <li>Warm paper canvas, generous whitespace, 12–14px soft radii</li>
+            <li>Feels like a real consumer sign-in portal with a collapsible inspector</li>
+            <li>Editorial serif authority paired with clear sans form controls</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

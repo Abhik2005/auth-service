@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Direction Lock — Vault Ledger</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        margin: 0;
+        padding: 32px 24px;
+        background: #f6f8fa;
+        color: #0f172a;
+        font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        display: grid;
+        gap: 20px;
+      }
+      .card {
+        background: #ffffff;
+        border: 1px solid #d8e0ea;
+        border-radius: 6px;
+        padding: 20px 24px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 4px 0 0;
+        color: #475569;
+        font-size: 14px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .sw {
+        border: 1px solid #d8e0ea;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .sw div:first-child {
+        height: 44px;
+      }
+      .sw div:last-child {
+        padding: 8px 10px;
+        font-size: 12px;
+        font-family: 'IBM Plex Mono', monospace;
+      }
+      .specimen h2 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      .mono {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 13px;
+        background: #eef2f6;
+        padding: 10px 12px;
+        border-radius: 4px;
+        border: 1px solid #d8e0ea;
+      }
+      .wire {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 14px;
+      }
+      .wire-box {
+        border: 1px dashed #8291a6;
+        border-radius: 6px;
+        padding: 14px;
+        background: #f6f8fa;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card header">
+        <img src="../00-brand/logo-mark.svg" alt="Vault Ledger mark" width="32" height="32" />
+        <div>
+          <h1>Direction Lock: Vault Ledger</h1>
+          <p>
+            Light Swiss &amp; Deep Cobalt · IBM Plex Sans + IBM Plex Mono · Split Workbench (Same-origin at /)
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Locked Color Tokens (all pairs WCAG AA verified)</strong>
+        <div class="grid">
+          <div class="sw">
+            <div style="background: #f6f8fa"></div>
+            <div>bg<br />#F6F8FA</div>
+          </div>
+          <div class="sw">
+            <div style="background: #ffffff"></div>
+            <div>surface<br />#FFFFFF</div>
+          </div>
+          <div class="sw">
+            <div style="background: #eef2f6"></div>
+            <div>surface-2<br />#EEF2F6</div>
+          </div>
+          <div class="sw">
+            <div style="background: #0f172a"></div>
+            <div>ink (17.8:1)<br />#0F172A</div>
+          </div>
+          <div class="sw">
+            <div style="background: #475569"></div>
+            <div>muted (7.5:1)<br />#475569</div>
+          </div>
+          <div class="sw">
+            <div style="background: #8291a6"></div>
+            <div>control (3.2:1)<br />#8291A6</div>
+          </div>
+          <div class="sw">
+            <div style="background: #1d4ed8"></div>
+            <div>accent (6.7:1)<br />#1D4ED8</div>
+          </div>
+          <div class="sw">
+            <div style="background: #15803d"></div>
+            <div>success<br />#15803D</div>
+          </div>
+          <div class="sw">
+            <div style="background: #92400e"></div>
+            <div>warning<br />#92400E</div>
+          </div>
+          <div class="sw">
+            <div style="background: #b91c1c"></div>
+            <div>danger<br />#B91C1C</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card specimen">
+        <strong>Typography &amp; Split Workbench Skeleton</strong>
+        <h2>Sign in &amp; inspect active JWT sessions</h2>
+        <p style="margin-bottom: 12px">
+          IBM Plex Sans handles crisp form controls and labels; IBM Plex Mono (tabular numerals) renders JWT
+          claims, endpoints, and JSON wire traces.
+        </p>
+        <div class="wire">
+          <div class="wire-box">
+            <strong>Left Stage (58%)</strong><br />
+            Tabs: Sign In/Up · Verify/Reset · MFA/Passkeys · Sessions/Audit<br />
+            Contextual forms + automatic MFA challenge reveal
+          </div>
+          <div class="wire-box">
+            <strong>Right Inspector (42%)</strong><br />
+            Decoded JWT Header/Claims + Expiry countdown<br />
+            Cookie/CSRF badge + Live HTTP JSON Wire Trace
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

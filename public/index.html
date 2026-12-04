@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auth Service · Vault Ledger</title>
+    <meta
+      name="description"
+      content="Interactive verification workbench for auth-service: Argon2id login, TOTP MFA, WebAuthn passkeys, CSRF token rotation, and live JWT inspection."
+    />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/assets/fonts/ibm-plex-sans-latin.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/assets/fonts/ibm-plex-mono-400.woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/css/tokens.css" />
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#workbench-main">Skip to workbench</a>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="/assets/logo-mark.svg" alt="" width="28" height="28" />
+          <div class="brand-text">
+            <span class="brand-title">Auth Service &middot; Vault Ledger</span>
+            <span class="brand-sub">Same-Origin Verification Workbench</span>
+          </div>
+        </div>
+
+        <div class="telemetry-bar" aria-label="Service Telemetry">
+          <button
+            type="button"
+            class="pill pill-neutral pill-btn"
+            id="btn-check-health"
+            title="Inspect GET /api/health"
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="status-health">Health: Checking</span>
+          </button>
+          <button
+            type="button"
+            class="pill pill-neutral pill-btn"
+            id="btn-check-ready"
+            title="Inspect GET /api/health/ready"
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="status-ready">Stores: Checking</span>
+          </button>
+          <button
+            type="button"
+            class="pill pill-neutral pill-btn"
+            id="btn-inspect-jwks"
+            title="Inspect /.well-known/jwks.json"
+          >
+            <span id="status-jwks">JWKS: Checking</span>
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-refresh">Refresh Token</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-logout" disabled>
+            Log Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="workbench-main" class="workbench">
+      <div class="feedback-region" id="feedback-banner" role="status" aria-live="polite" hidden></div>
+
+      <div class="workbench-grid">
+        <!-- Left Stage: Interactive Auth Flows -->
+        <section class="stage-pane" aria-label="Authentication Workflows">
+          <div class="tablist" role="tablist" aria-label="Auth Workflow Sections">
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-auth"
+              aria-selected="true"
+              aria-controls="panel-auth"
+              tabindex="0"
+            >
+              Sign In &amp; Up
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-recovery"
+              aria-selected="false"
+              aria-controls="panel-recovery"
+              tabindex="-1"
+            >
+              Verify &amp; Recovery
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-mfa"
+              aria-selected="false"
+              aria-controls="panel-mfa"
+              tabindex="-1"
+            >
+              MFA &amp; Passkeys
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-sessions"
+              aria-selected="false"
+              aria-controls="panel-sessions"
+              tabindex="-1"
+            >
+              Sessions &amp; Audit
+            </button>
+          </div>
+
+          <!-- TAB 1: Sign In & Sign Up -->
+          <div class="tab-panel" role="tabpanel" id="panel-auth" aria-labelledby="tab-auth">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h1 class="card-title" id="auth-card-heading">Sign In</h1>
+                  <p class="card-desc" id="auth-card-desc">
+                    Authenticate with email &amp; password, TOTP challenge, or WebAuthn passkey.
+                  </p>
+                </div>
+                <div class="segmented" role="group" aria-label="Auth Mode">
+                  <button type="button" class="seg-btn is-active" id="mode-login-btn" aria-pressed="true">
+                    Sign In
+                  </button>
+                  <button type="button" class="seg-btn" id="mode-register-btn" aria-pressed="false">
+                    Create Account
+                  </button>
+                </div>
+              </div>
+
+              <!-- Login Form -->
+              <form id="form-login" class="stack-form" novalidate>
+                <div class="field">
+                  <label for="login-email">Email address</label>
+                  <input
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    autocomplete="username"
+                    placeholder="alice@company.dev"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="login-password">Password</label>
+                  <div class="input-group">
+                    <input
+                      id="login-password"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      placeholder="Enter your password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="btn-eye"
+                      data-toggle-password="login-password"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    >
+                      Show
+                    </button>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary" id="btn-login-submit">
+                    Sign In &amp; Inspect
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="btn-passkey-login">
+                    Sign in with Passkey
+                  </button>
+                </div>
+              </form>
+
+              <!-- Register Form -->
+              <form id="form-register" class="stack-form" hidden novalidate>
+                <div class="field">
+                  <label for="register-email">Work or personal email</label>
+                  <input
+                    id="register-email"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    placeholder="alice@company.dev"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="register-password">Password</label>
+                  <div class="input-group">
+                    <input
+                      id="register-password"
+                      name="password"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="Min 12 chars with upper, lower, digit, symbol"
+                      aria-describedby="register-pw-hint"
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="btn-eye"
+                      data-toggle-password="register-password"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    >
+                      Show
+                    </button>
+                  </div>
+                  <p class="field-hint" id="register-pw-hint">
+                    Policy: at least 12 characters including uppercase, lowercase, number, and symbol.
+                  </p>
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary" id="btn-register-submit">
+                    Create Account &amp; Sign In
+                  </button>
+                </div>
+              </form>
+
+              <!-- Inline MFA Challenge Card -->
+              <div class="subcard subcard-warn" id="mfa-challenge-box" hidden>
+                <div class="subcard-head">
+                  <div>
+                    <h2 class="subcard-title">MFA Challenge Required</h2>
+                    <p class="field-hint">
+                      Password verified. Complete sign-in with your 6-digit authenticator code or backup code.
+                    </p>
+                  </div>
+                  <span class="pill pill-warn">POST /api/auth/login/mfa</span>
+                </div>
+                <form id="form-mfa-login" class="inline-form" novalidate>
+                  <div class="field grow">
+                    <label for="mfa-login-code">TOTP or Recovery Code</label>
+                    <input
+                      id="mfa-login-code"
+                      name="code"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      class="mono-input"
+                      placeholder="482910"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-primary">Verify TOTP Code</button>
+                  <button type="button" class="btn btn-secondary" id="btn-mfa-cancel">Cancel</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- OAuth Providers Card -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2 class="section-title">Federated OAuth2 Providers</h2>
+                  <p class="card-desc">
+                    Inspect configured external identity providers (<code>GET /api/auth/oauth/providers</code
+                    >).
+                  </p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-oauth">Reload</button>
+              </div>
+              <div id="oauth-providers-list" class="provider-list">
+                <p class="empty-note">Checking configured OAuth2 providers...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: Verify & Recovery -->
+          <div class="tab-panel" role="tabpanel" id="panel-recovery" aria-labelledby="tab-recovery" hidden>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Email Verification</h2>
+                  <p class="card-desc">
+                    Confirm an email verification token or request a fresh verification email.
+                  </p>
+                </div>
+              </div>
+              <div class="two-col-forms">
+                <form id="form-verify-email" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="verify-token">Verification Token</label>
+                    <input
+                      id="verify-token"
+                      name="token"
+                      type="text"
+                      class="mono-input"
+                      placeholder="Paste token from email outbox"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-primary">Verify Email</button>
+                </form>
+
+                <form id="form-resend-verification" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="resend-email">Account Email</label>
+                    <input
+                      id="resend-email"
+                      name="email"
+                      type="email"
+                      placeholder="alice@company.dev"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-secondary">Resend Verification Link</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Password Recovery</h2>
+                  <p class="card-desc">
+                    Trigger a reset token or complete a reset with a new strong password.
+                  </p>
+                </div>
+              </div>
+              <div class="two-col-forms">
+                <form id="form-forgot-password" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="forgot-email">Account Email</label>
+                    <input
+                      id="forgot-email"
+                      name="email"
+                      type="email"
+                      placeholder="alice@company.dev"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-secondary">Send Reset Link</button>
+                </form>
+
+                <form id="form-reset-password" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="reset-token">Reset Token</label>
+                    <input
+                      id="reset-token"
+                      name="token"
+                      type="text"
+                      class="mono-input"
+                      placeholder="Paste reset token"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="reset-password">New Password</label>
+                    <div class="input-group">
+                      <input
+                        id="reset-password"
+                        name="password"
+                        type="password"
+                        autocomplete="new-password"
+                        placeholder="Min 12 chars, strong policy"
+                        required
+                      />
+                      <button
+                        type="button"
+                        class="btn-eye"
+                        data-toggle-password="reset-password"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                      >
+                        Show
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary">Reset Password</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Change Email Address</h2>
+                  <p class="card-desc">
+                    Requires an active authenticated session to initiate; revokes sessions on confirmation.
+                  </p>
+                </div>
+              </div>
+              <div class="two-col-forms">
+                <form id="form-change-email" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="change-email-new">New Email Address</label>
+                    <input
+                      id="change-email-new"
+                      name="newEmail"
+                      type="email"
+                      placeholder="alice.new@company.dev"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="change-email-pw">Current Password</label>
+                    <input
+                      id="change-email-pw"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-secondary" data-requires-auth="true">
+                    Request Email Change
+                  </button>
+                </form>
+
+                <form id="form-confirm-email-change" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="confirm-email-token">Email Change Token</label>
+                    <input
+                      id="confirm-email-token"
+                      name="token"
+                      type="text"
+                      class="mono-input"
+                      placeholder="Paste confirmation token"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-primary">Confirm Email Change</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: MFA & Passkeys -->
+          <div class="tab-panel" role="tabpanel" id="panel-mfa" aria-labelledby="tab-mfa" hidden>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">TOTP Two-Factor Authentication</h2>
+                  <p class="card-desc">
+                    Enroll an authenticator app, confirm your first 6-digit code, or disable MFA.
+                  </p>
+                </div>
+                <span class="pill pill-neutral" id="mfa-status-pill">Sign in to inspect MFA</span>
+              </div>
+
+              <div class="two-col-forms">
+                <form id="form-mfa-setup" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="mfa-setup-pw">Current Password (Start Enrollment)</label>
+                    <input
+                      id="mfa-setup-pw"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-primary" data-requires-auth="true">
+                    Generate TOTP Secret
+                  </button>
+                </form>
+
+                <form id="form-mfa-confirm" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="mfa-confirm-code">Confirm TOTP Code</label>
+                    <input
+                      id="mfa-confirm-code"
+                      name="code"
+                      type="text"
+                      inputmode="numeric"
+                      class="mono-input"
+                      placeholder="6-digit code"
+                      required
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-primary" data-requires-auth="true">
+                    Confirm &amp; Enable MFA
+                  </button>
+                </form>
+              </div>
+
+              <div class="subcard" id="mfa-secret-box" hidden>
+                <div class="subcard-head">
+                  <strong>Pending TOTP Enrollment Secret</strong>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-totp">
+                    Copy Secret
+                  </button>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-label">Base32 Secret</span>
+                  <code class="mono-val" id="mfa-secret-val"></code>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-label">otpauth URI</span>
+                  <code class="mono-val wrap-break" id="mfa-uri-val"></code>
+                </div>
+                <div id="mfa-backup-codes" hidden>
+                  <p class="field-hint">Save these one-time recovery codes:</p>
+                  <div class="code-chips" id="mfa-backup-list"></div>
+                </div>
+              </div>
+
+              <hr class="divider" />
+
+              <form id="form-mfa-disable" class="inline-form" novalidate>
+                <div class="field grow">
+                  <label for="mfa-disable-pw">Current Password</label>
+                  <input
+                    id="mfa-disable-pw"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="mfa-disable-code">TOTP or Recovery Code</label>
+                  <input
+                    id="mfa-disable-code"
+                    name="code"
+                    type="text"
+                    class="mono-input"
+                    placeholder="123456"
+                    required
+                  />
+                </div>
+                <button type="submit" class="btn btn-danger" data-requires-auth="true">Disable MFA</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">WebAuthn Passkeys</h2>
+                  <p class="card-desc">Register FIDO2 hardware keys or platform biometrics via WebAuthn.</p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  id="btn-load-passkeys"
+                  data-requires-auth="true"
+                >
+                  Refresh List
+                </button>
+              </div>
+
+              <form id="form-passkey-register" class="inline-form" novalidate>
+                <div class="field grow">
+                  <label for="passkey-name">Passkey Label</label>
+                  <input
+                    id="passkey-name"
+                    name="name"
+                    type="text"
+                    maxlength="64"
+                    placeholder="e.g. MacBook Touch ID"
+                    value="Security Key"
+                  />
+                </div>
+                <button type="submit" class="btn btn-primary" data-requires-auth="true">
+                  Register New Passkey
+                </button>
+              </form>
+
+              <div id="passkeys-list" class="list-stack">
+                <p class="empty-note">Sign in and click Refresh List to view registered passkeys.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: Sessions & Audit -->
+          <div class="tab-panel" role="tabpanel" id="panel-sessions" aria-labelledby="tab-sessions" hidden>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Current Account Profile</h2>
+                  <p class="card-desc">Live user snapshot from <code>GET /api/auth/me</code>.</p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  id="btn-fetch-me"
+                  data-requires-auth="true"
+                >
+                  Fetch /me
+                </button>
+              </div>
+              <div id="profile-summary" class="kv-grid">
+                <p class="empty-note">Sign in to load your profile claims and verification status.</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Active Sessions</h2>
+                  <p class="card-desc">
+                    Inspect devices holding refresh tokens and revoke individual sessions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  id="btn-load-sessions"
+                  data-requires-auth="true"
+                >
+                  Load Sessions
+                </button>
+              </div>
+              <div id="sessions-list" class="list-stack">
+                <p class="empty-note">Sign in to view active refresh sessions.</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Security Audit Logs</h2>
+                  <p class="card-desc">
+                    Recent security events recorded for your account (<code>GET /api/auth/audit-logs</code>).
+                  </p>
+                </div>
+                <div class="inline-controls">
+                  <input
+                    id="audit-event-filter"
+                    type="text"
+                    class="input-sm mono-input"
+                    placeholder="event filter (optional)"
+                    aria-label="Filter audit logs by event"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    id="btn-load-audit"
+                    data-requires-auth="true"
+                  >
+                    Fetch Logs
+                  </button>
+                </div>
+              </div>
+              <div id="audit-list" class="list-stack">
+                <p class="empty-note">Click Fetch Logs after signing in to inspect recent events.</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Password Update &amp; Danger Zone</h2>
+                  <p class="card-desc">Rotate password or permanently delete your account.</p>
+                </div>
+              </div>
+              <form id="form-change-password" class="two-col-forms" novalidate>
+                <div class="field">
+                  <label for="cp-current">Current Password</label>
+                  <input
+                    id="cp-current"
+                    name="currentPassword"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="cp-new">New Password</label>
+                  <input
+                    id="cp-new"
+                    name="newPassword"
+                    type="password"
+                    autocomplete="new-password"
+                    required
+                  />
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-secondary" data-requires-auth="true">
+                    Update Password
+                  </button>
+                </div>
+              </form>
+
+              <hr class="divider" />
+
+              <form id="form-delete-account" class="inline-form" novalidate>
+                <div class="field grow">
+                  <label for="delete-pw">Confirm Password to Permanently Delete Account</label>
+                  <input
+                    id="delete-pw"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="Enter current password"
+                    required
+                  />
+                </div>
+                <button type="submit" class="btn btn-danger" data-requires-auth="true">Delete Account</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Sticky Rail: Live Auth & Wire Inspector -->
+        <aside class="inspector-pane" aria-label="Live Auth Inspector">
+          <div class="card inspector-card">
+            <div class="card-header compact">
+              <h2 class="section-title">Active Session &amp; JWT Claims</h2>
+              <div class="inline-controls">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-jwt" disabled>
+                  Copy JWT
+                </button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-clear-jwt" disabled>
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div class="session-badges">
+              <span class="pill pill-neutral" id="session-auth-pill">Signed Out</span>
+              <span class="pill pill-neutral mono-val" id="jwt-ttl-pill">TTL: --</span>
+              <span class="pill pill-neutral mono-val" id="csrf-sync-pill">csrf_token: absent</span>
+            </div>
+
+            <div id="jwt-claims-container">
+              <p class="empty-note">Authenticate on the left to decode live JWT claims in memory.</p>
+            </div>
+          </div>
+
+          <div class="card inspector-card">
+            <div class="card-header compact">
+              <h2 class="section-title">HTTP Wire Trace</h2>
+              <div class="inline-controls">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-trace" disabled>
+                  Copy JSON
+                </button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-clear-trace" disabled>
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div class="trace-meta" id="trace-meta" hidden>
+              <span class="method-pill" id="trace-method">GET</span>
+              <code class="trace-path" id="trace-path">/api/health</code>
+              <span class="pill pill-neutral" id="trace-status">200 OK</span>
+              <span class="trace-reqid mono-val" id="trace-reqid"></span>
+            </div>
+
+            <pre class="code-box" id="trace-json">
+No API requests executed yet. Click a health pill or submit an auth flow.</pre>
+
+            <div class="trace-history" id="trace-history" hidden>
+              <span class="history-label">Recent calls</span>
+              <div class="history-chips" id="trace-history-list"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <script type="module" src="/assets/js/app.js"></script>
+  </body>
+</html>
